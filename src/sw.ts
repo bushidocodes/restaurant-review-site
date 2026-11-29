@@ -9,7 +9,7 @@ import {
 import { registerRoute } from "workbox-routing";
 import { StaleWhileRevalidate } from "workbox-strategies";
 import { postReviewDirectly } from "./js/dbhelper";
-import type { Restaurant, ReviewDraft } from "./js/types";
+import type { Restaurant, Review, ReviewDraft } from "./js/types";
 import {
   deleteItem,
   deleteItems,
@@ -139,31 +139,58 @@ registerRoute(restaurantByIDMatcher, restaurantByIDHandler, "GET");
 registerRoute(restaurantByIDMatcher, restaurantByIDHandler, "PUT");
 registerRoute(restaurantByIDMatcher, restaurantByIDHandler, "POST");
 
+// Replace one restaurant's cached reviews. The store holds every restaurant,
+// so this must not clear() it.
+async function replaceReviewsForRestaurant(
+  restaurantId: number,
+  reviews: Review[]
+): Promise<void> {
+  const existing = await getItems("reviews");
+  await Promise.all(
+    existing
+      .filter((review) => review.restaurant_id === restaurantId)
+      .map((review) => deleteItem("reviews", review.id))
+  );
+  await Promise.all(reviews.map((review) => writeItem("reviews", review)));
+}
+
 // Intercept reviews list — update IDB as a side effect
-registerRoute(
-  ({ url }) =>
-    url.origin === SERVER_ORIGIN &&
-    url.pathname === "/reviews/" &&
-    url.searchParams.has("restaurant_id"),
-  async ({ request }) => {
-    try {
-      const res = await fetch(request);
-      if (res.ok) {
-        void (async () => {
+const reviewsGetMatcher = ({ url }: { url: URL }): boolean =>
+  url.origin === SERVER_ORIGIN &&
+  url.pathname === "/reviews/" &&
+  url.searchParams.has("restaurant_id");
+
+export async function handleReviewsGet({
+  request,
+  url
+}: {
+  request: Request;
+  url: URL;
+}): Promise<Response> {
+  try {
+    const res = await fetch(request);
+    if (res.ok) {
+      const restaurantId = Number(url.searchParams.get("restaurant_id"));
+      void (async () => {
+        try {
           const dirtyReviews = (await res.clone().json()) as RawReview[];
-          for (const review of dirtyReviews.map(sanitizeReview)) {
-            void writeItem("reviews", review);
-          }
-        })();
-      }
-      return res;
-    } catch (err) {
-      console.log(err);
-      return Promise.reject(toError(err));
+          await replaceReviewsForRestaurant(
+            restaurantId,
+            dirtyReviews.map(sanitizeReview)
+          );
+        } catch (err) {
+          console.log(err);
+        }
+      })();
     }
-  },
-  "GET"
-);
+    return res;
+  } catch (err) {
+    console.log(err);
+    return Promise.reject(toError(err));
+  }
+}
+
+registerRoute(reviewsGetMatcher, handleReviewsGet, "GET");
 
 function sendMessageToClient(client: Client, msg: string): Promise<unknown> {
   const { promise, resolve, reject } = Promise.withResolvers<unknown>();
@@ -247,7 +274,7 @@ swScope.addEventListener("sync", (event: Event) => {
   console.log(`[SW] Receiving sync event ${syncEvent.tag}`);
   switch (syncEvent.tag) {
     case "sync-new-reviews":
-      return syncEvent.waitUntil(syncNewReviews().catch((e) => console.log(e)));
+      return syncEvent.waitUntil(syncNewReviews());
     default:
       console.log(`[SW] Error: ${syncEvent.tag} is an unknown sync tag`);
   }

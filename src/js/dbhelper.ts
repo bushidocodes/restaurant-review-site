@@ -4,36 +4,40 @@ import { getItem, getItems, writeItem } from "./utils";
 const SERVER = import.meta.env.API_SERVER || "http://localhost:1337";
 
 export async function fetchRestaurants(): Promise<Restaurant[]> {
+  let res: Response;
   try {
-    const res = await fetch(`${SERVER}/restaurants`);
-    if (res.ok) {
-      const data = (await res.json()) as Restaurant[];
-      for (const r of data) {
-        void writeItem("restaurants", r).catch(() => {});
-      }
-      return data;
-    }
+    res = await fetch(`${SERVER}/restaurants`);
   } catch {
-    // Network unavailable — fall through to IDB
+    // Only a failed fetch is offline. An HTTP error is a real server answer.
+    return getItems("restaurants");
   }
-  return getItems("restaurants");
+  if (!res.ok) {
+    throw new Error(`GET /restaurants failed: ${res.status}`);
+  }
+  const data = (await res.json()) as Restaurant[];
+  for (const r of data) {
+    void writeItem("restaurants", r).catch(() => {});
+  }
+  return data;
 }
 
 export async function fetchRestaurantById(
   restaurantID: number | string
 ): Promise<Restaurant | undefined> {
   const id = Number(restaurantID);
+  let res: Response;
   try {
-    const res = await fetch(`${SERVER}/restaurants/${id}`);
-    if (res.ok) {
-      const data = (await res.json()) as Restaurant;
-      writeItem("restaurants", data).catch(() => {});
-      return data;
-    }
+    res = await fetch(`${SERVER}/restaurants/${id}`);
   } catch {
-    // Network unavailable — fall through to IDB
+    // Only a failed fetch is offline. A 404 means the restaurant is gone.
+    return getItem("restaurants", id);
   }
-  return getItem("restaurants", id);
+  if (!res.ok) {
+    throw new Error(`GET /restaurants/${id} failed: ${res.status}`);
+  }
+  const data = (await res.json()) as Restaurant;
+  writeItem("restaurants", data).catch(() => {});
+  return data;
 }
 
 export async function updateRestaurant(
@@ -118,7 +122,13 @@ export async function postReview(
   try {
     return await postReviewDirectly(body);
   } catch (e) {
-    if ("serviceWorker" in navigator && "SyncManager" in window) {
+    // Queue only when the network itself failed. A 4xx/5xx is a rejected
+    // review and must not be retried as an offline draft.
+    if (
+      e instanceof TypeError &&
+      "serviceWorker" in navigator &&
+      "SyncManager" in window
+    ) {
       await postReviewViaSyncManager(body);
       return undefined;
     }
