@@ -8,6 +8,7 @@ import {
 import { getImage } from "./imageLoader";
 import { initMap, mapMarkerForRestaurant } from "./mapsLoader";
 import type { DisplayReview, OperatingHours, Restaurant } from "./types";
+import { writeItem } from "./utils";
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   // SW ships only in the production build; `type: "module"` matches the `es`
@@ -50,7 +51,9 @@ async function onReady(): Promise<void> {
     onSubmit: async (postBody) => {
       const savedReview = await postReview(postBody);
       if (savedReview) {
-        // Online: server confirmed the review — append it immediately without a round-trip
+        // Online: server confirmed the review — keep it in IDB so a later
+        // offline refresh still has it, and append it without a round-trip.
+        await writeItem("reviews", savedReview);
         const reviews: DisplayReview[] = [
           ...(window.state.reviews || []),
           { ...savedReview, isDraft: false }
