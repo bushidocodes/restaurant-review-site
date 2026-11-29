@@ -8,7 +8,7 @@
  *   GET    /restaurants/:id        one restaurant
  *   POST   /restaurants            create a restaurant
  *   PUT    /restaurants/:id        partial update (e.g. toggle is_favorite)
- *   DELETE /restaurants/:id        delete a restaurant
+ *   DELETE /restaurants/:id        delete a restaurant and its reviews
  *
  *   GET    /reviews                list reviews (optional ?restaurant_id= filter)
  *   GET    /reviews/:id            one review
@@ -18,7 +18,12 @@
  */
 
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
-import express, { type Router } from "express";
+import express, {
+  type NextFunction,
+  type Request,
+  type Response,
+  type Router
+} from "express";
 
 import type {
   LatLng,
@@ -49,6 +54,49 @@ interface ReviewInput {
 }
 
 const now = (): string => new Date().toISOString();
+
+function isJsonObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isPositiveInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value > 0;
+}
+
+function isAllowedRating(value: unknown): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= 5
+  );
+}
+
+function clientErrorStatus(err: unknown): number | undefined {
+  if (typeof err !== "object" || err === null) return undefined;
+  const record = err as { status?: unknown; statusCode?: unknown };
+  const status = record.status ?? record.statusCode;
+  if (typeof status !== "number" || status < 400 || status >= 500) {
+    return undefined;
+  }
+  return status;
+}
+
+/** JSON error handler. Client errors keep their 4xx status; everything else is 500. */
+export function handleApiError(
+  err: unknown,
+  _req: Request,
+  res: Response,
+  _next: NextFunction
+): void {
+  const status = clientErrorStatus(err);
+  if (status !== undefined) {
+    res.status(status).json({ error: "Bad request" });
+    return;
+  }
+  console.error("[api] Unhandled error:", err);
+  res.status(500).json({ error: "Internal server error" });
+}
 
 // node:sqlite returns rows as `Record<string, SQLOutputValue>`. These two helpers
 // centralize the unavoidable cast to our typed row shapes in a single place, so
@@ -231,7 +279,18 @@ export function createApiRouter(db: DatabaseSync): Router {
       id
     );
     if (!row) return res.status(404).json({ error: "Restaurant not found" });
-    db.prepare("DELETE FROM restaurants WHERE id = ?").run(id);
+    // Delete reviews in this statement as well as via the foreign key. A
+    // database file created before that constraint existed is not altered by
+    // CREATE TABLE IF NOT EXISTS, and would otherwise keep these rows.
+    db.exec("BEGIN");
+    try {
+      db.prepare("DELETE FROM reviews WHERE restaurant_id = ?").run(id);
+      db.prepare("DELETE FROM restaurants WHERE id = ?").run(id);
+      db.exec("COMMIT");
+    } catch (err) {
+      db.exec("ROLLBACK");
+      throw err;
+    }
     res.json(toRestaurant(row));
   });
 
@@ -261,12 +320,37 @@ export function createApiRouter(db: DatabaseSync): Router {
   });
 
   router.post("/reviews", (req, res) => {
-    const body = req.body as ReviewInput;
-    const { restaurant_id, name } = body;
-    if (restaurant_id == null || !name) {
+    if (!isJsonObject(req.body)) {
       return res
         .status(400)
-        .json({ error: "`restaurant_id` and `name` are required" });
+        .json({ error: "Request body must be a JSON object" });
+    }
+
+    const body = req.body as ReviewInput;
+    const { restaurant_id, name, rating } = body;
+    if (!isPositiveInteger(restaurant_id)) {
+      return res
+        .status(400)
+        .json({ error: "`restaurant_id` must be a positive integer" });
+    }
+    if (typeof name !== "string" || name.trim() === "") {
+      return res
+        .status(400)
+        .json({ error: "`name` must be a non-empty string" });
+    }
+    if (rating != null && !isAllowedRating(rating)) {
+      return res
+        .status(400)
+        .json({ error: "`rating` must be an integer from 1 to 5" });
+    }
+
+    const restaurant = one<{ id: number }>(
+      db,
+      "SELECT id FROM restaurants WHERE id = ?",
+      restaurant_id
+    );
+    if (!restaurant) {
+      return res.status(404).json({ error: "Restaurant not found" });
     }
 
     const ts = now();
@@ -276,14 +360,7 @@ export function createApiRouter(db: DatabaseSync): Router {
            (restaurant_id, name, rating, comments, createdAt, updatedAt)
          VALUES (?, ?, ?, ?, ?, ?)`
       )
-      .run(
-        Number(restaurant_id),
-        name,
-        body.rating ?? null,
-        body.comments ?? null,
-        ts,
-        ts
-      );
+      .run(restaurant_id, name, rating ?? null, body.comments ?? null, ts, ts);
     const created = one<ReviewRow>(
       db,
       "SELECT * FROM reviews WHERE id = ?",

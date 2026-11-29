@@ -49,8 +49,11 @@ DATABASE_PATH=./data/reviews.db npm start
 ```
 
 The parent directory is created automatically. The file is seeded with the
-bundled data on first run and left untouched on subsequent starts. To reset to
-the bundled seed data, delete the file and restart:
+bundled data on first run and left untouched on subsequent starts. Tables are
+created with `CREATE TABLE IF NOT EXISTS`, so an existing `DATABASE_PATH` file
+does not pick up later schema changes, including the foreign key that removes
+a restaurant's reviews. To reset to the bundled seed data and the current
+schema, delete the file and restart:
 
 ```bash
 rm -f ./data/reviews.db*
@@ -65,7 +68,7 @@ npm start
 | `GET`    | `/restaurants/:id` | Get one restaurant                                        |
 | `POST`   | `/restaurants`     | Create a restaurant                                       |
 | `PUT`    | `/restaurants/:id` | Partially update a restaurant (e.g. toggle `is_favorite`) |
-| `DELETE` | `/restaurants/:id` | Delete a restaurant                                       |
+| `DELETE` | `/restaurants/:id` | Delete a restaurant and its reviews                       |
 | `GET`    | `/reviews`         | List reviews. Filter with `?restaurant_id=<id>`           |
 | `GET`    | `/reviews/:id`     | Get one review                                            |
 | `POST`   | `/reviews`         | Create a review                                           |
