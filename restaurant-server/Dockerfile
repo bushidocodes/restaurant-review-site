@@ -18,6 +18,8 @@ COPY restaurant-server/ ./restaurant-server/
 
 WORKDIR /app/restaurant-server
 
+# Local use only. Set CORS_ORIGIN before publishing this port: the API has no
+# authentication, and an unset CORS_ORIGIN allows every origin.
 EXPOSE 1337
 
 # No env vars are required. For persistence across restarts, set DATABASE_PATH

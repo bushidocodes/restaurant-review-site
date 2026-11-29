@@ -11,11 +11,12 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // the repo-root `dist/`, which `serve.ts` serves in production.
 export default defineConfig({
   root: "src",
-  // Vite's default dev port; keep in sync with CORS_ORIGIN in .env.example.
+  // Vite dev server. `pnpm start` serves the production UI on port 7000;
+  // leave CORS_ORIGIN unset locally so both origins can call the API.
   server: { port: 5173 },
   // The shared `.env` (also read by restaurant-server) lives at the repo root,
   // one level up from `root`. `API_` is exposed to client code via import.meta.env
-  // (SESSION_SECRET / CORS_ORIGIN have no exposed prefix, so they stay server-only).
+  // (CORS_ORIGIN has no exposed prefix, so it stays server-only).
   envDir: __dirname,
   envPrefix: ["VITE_", "API_"],
   build: {

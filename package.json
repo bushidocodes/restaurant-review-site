@@ -17,8 +17,9 @@
     "dev:ui": "vite",
     "serve:ui": "tsx ./serve.ts",
     "serve:api": "tsx restaurant-server/app.ts",
+    "serve:ui:when-ready": "tsx ./scripts/wait-for-health.ts && tsx ./serve.ts",
     "start:dev": "npm-run-all --parallel dev:ui serve:api",
-    "start:prod": "npm-run-all build:ui --parallel serve:api serve:ui",
+    "start:prod": "npm-run-all build:ui --parallel serve:api serve:ui:when-ready",
     "start": "pnpm run start:prod",
     "build:ui": "vite build"
   },
@@ -42,7 +43,6 @@
     "@vitest/coverage-v8": "^5.1.0",
     "compression": "^1.8.2",
     "express": "^5.3.0",
-    "express-rate-limit": "^8.7.4",
     "fake-indexeddb": "^6.2.8",
     "jsdom": "^31.0.1",
     "morgan": "^1.12.1",

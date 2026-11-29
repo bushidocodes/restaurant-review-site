@@ -12,12 +12,9 @@
  *                   persists across restarts. When unset,    in-memory, ephemeral
  *                   the API runs on an in-memory database.
  *   CORS_ORIGIN     Comma-separated list of allowed         Default: open wildcard
- *                   front-end origins. Must be set in        (no credentials)
- *                   production to enable credentialed CORS.
- *   SESSION_SECRET  Secret used to sign the session cookie.  Default: insecure
- *                   Set a real value in production.          dev fallback
- *   NODE_ENV        Set to "production" to enable the        Default: unset
- *                   Secure flag on the session cookie.
+ *                   front-end origins. Leave unset for       (no credentials)
+ *                   local use. Set it before publishing
+ *                   the port.
  */
 
 import { existsSync } from "node:fs";
@@ -28,7 +25,6 @@ import express, {
   type Request,
   type Response
 } from "express";
-import session from "express-session";
 import morgan from "morgan";
 
 import { openDatabase } from "./db.ts";
@@ -46,7 +42,6 @@ if (existsSync(envPath)) {
 const PORT = Number(process.env.PORT) || 1337;
 const DATABASE_PATH = process.env.DATABASE_PATH || null;
 const CORS_ORIGIN = process.env.CORS_ORIGIN || null;
-const SESSION_SECRET = process.env.SESSION_SECRET || null;
 
 const { db, seeded } = openDatabase({ databasePath: DATABASE_PATH });
 
@@ -85,29 +80,6 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   if (req.method === "OPTIONS") return res.sendStatus(204);
   next();
 });
-
-// Session middleware. Sessions aren't required by the front-end, but the
-// middleware is wired up so the API can grow auth later. A missing
-// SESSION_SECRET falls back to an insecure dev value (with a warning) rather
-// than blocking startup.
-if (!SESSION_SECRET) {
-  console.warn(
-    "[api] SESSION_SECRET is not set — using an insecure development secret. " +
-      "Set SESSION_SECRET in production."
-  );
-}
-app.use(
-  session({
-    secret: SESSION_SECRET || "insecure-dev-secret",
-    resave: false,
-    saveUninitialized: false,
-    cookie: {
-      secure: process.env.NODE_ENV === "production",
-      httpOnly: true,
-      sameSite: "lax"
-    }
-  })
-);
 
 app.get("/healthcheck", (_req, res) => res.sendStatus(200));
 

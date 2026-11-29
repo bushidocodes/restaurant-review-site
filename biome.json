@@ -11,6 +11,8 @@
       "src/**",
       "restaurant-server/**",
       "serve.ts",
+      "serve.test.ts",
+      "scripts/**",
       "vite.config.ts",
       "vitest.config.ts",
       "biome.json",
