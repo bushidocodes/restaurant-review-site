@@ -39,8 +39,7 @@ with no configuration at all.
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
 | `PORT`           | Port to listen on                                                                                                                                               | `1337`                         |
 | `DATABASE_PATH`  | Path to a SQLite file. When set, data persists across restarts and is seeded only once (on an empty file). When unset, an ephemeral in-memory database is used. | _(unset → in-memory)_          |
-| `CORS_ORIGIN`    | Comma-separated list of allowed front-end origins. When unset, the request origin is reflected (convenient in local dev). Set this explicitly in production.    | _(unset → reflect any origin)_ |
-| `SESSION_SECRET` | Secret used to sign the session cookie. Falls back to an insecure dev value (with a warning) when unset. Set a real value in production.                        | _(unset → dev fallback)_       |
+| `CORS_ORIGIN`    | Comma-separated list of allowed front-end origins. When unset, any origin is allowed (convenient in local dev). Set this before publishing the port.            | _(unset → allow any origin)_   |
 
 ### Enabling persistence
 
@@ -93,6 +92,11 @@ curl -X PUT http://localhost:1337/restaurants/1 \
 ```
 
 ## Docker
+
+Do not publish this image as-is. The API has no authentication, and when
+`CORS_ORIGIN` is unset it allows every origin. Set `CORS_ORIGIN` to your
+front-end origin before publishing the port. Leaving it unset is fine for
+local use.
 
 The image build context is the **monorepo root** so the workspace lockfile is
 available:

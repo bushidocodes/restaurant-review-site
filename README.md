@@ -10,19 +10,24 @@ I've included the Node backend in this repo to better guarantee consistent behav
 repo is a pnpm workspace (root UI + `restaurant-server` API), so a single `pnpm install`
 covers both projects.
 
+For day-to-day work:
+
 ```
 pnpm install
-pnpm start
+pnpm start:dev
 ```
+
+Vite serves the UI at `http://localhost:5173` and the API listens at
+`http://localhost:1337`.
+
+`pnpm start` builds the production UI and serves it at `http://localhost:7000`
+(the API is still `http://localhost:1337`). That command waits until
+`http://localhost:1337/healthcheck` responds before it serves the UI.
 
 That's it — no configuration required. The API ([`restaurant-server`](./restaurant-server))
 is a small [Express](https://expressjs.com/) server backed by Node's built-in
 [`node:sqlite`](https://nodejs.org/api/sqlite.html), seeded with the bundled restaurant
 and review data on startup.
-
-The app will open in Chrome automatically, but the browser loads before the backend has started up entirely. Hit refresh to load cleanly.
-
-This will install and start the production build of the app.
 
 #### Environment variables
 
@@ -33,8 +38,7 @@ by the front end (Vite) and the API.
 |---|---|---|
 | `API_SERVER` | Front-end base URL for the API | `http://localhost:1337` |
 | `DATABASE_PATH` | Path to a SQLite file. **Set this to persist data across restarts**; unset means an in-memory DB that re-seeds each start. | _(unset → in-memory)_ |
-| `CORS_ORIGIN` | Allowed front-end origin(s) for the API, comma-separated | _(unset → reflect any origin)_ |
-| `SESSION_SECRET` | Signs the session cookie; falls back to an insecure dev value when unset | _(unset → dev fallback)_ |
+| `CORS_ORIGIN` | Allowed front-end origin(s) for the API, comma-separated. Leave unset locally so both UI ports work. | _(unset → allow any origin)_ |
 
 See [`restaurant-server/README.md`](./restaurant-server/README.md) for the full API reference.
 
