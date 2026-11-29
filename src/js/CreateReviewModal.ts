@@ -15,6 +15,7 @@ export default class CreateReviewModal {
   firstFocusableEl: HTMLElement | undefined;
   lastFocusableEl: HTMLElement | undefined;
   focusedElBeforeOpen: HTMLElement | null = null;
+  submitting = false;
 
   constructor({ restaurantID, onSubmit }: CreateReviewModalOptions) {
     // args
@@ -87,7 +88,9 @@ export default class CreateReviewModal {
     this.close();
   };
 
-  submitForm(): void {
+  async submitForm(): Promise<void> {
+    if (this.submitting) return;
+
     const postBody = this.getFormState();
     const nameEl = document.querySelector("#name") as HTMLInputElement;
     const ratingEl = document.querySelector("#rating") as HTMLInputElement;
@@ -116,15 +119,32 @@ export default class CreateReviewModal {
     }
     commentsEl.setCustomValidity("");
 
-    this.close();
+    if (
+      !Number.isInteger(postBody.restaurant_id) ||
+      postBody.restaurant_id < 1
+    ) {
+      console.error(
+        "[App] Refusing to submit a review without a restaurant id"
+      );
+      return;
+    }
+
+    this.submitting = true;
     console.log(`[App] Submitting post data`, postBody);
-    void this.onSubmit(postBody);
-    this.clearFormState();
+    try {
+      await this.onSubmit(postBody);
+      this.close();
+      this.clearFormState();
+    } catch (error) {
+      console.error("[App] Failed to submit review", error);
+    } finally {
+      this.submitting = false;
+    }
   }
 
   formSubmissionHandler = (evt: Event): void => {
     evt.preventDefault();
-    this.submitForm();
+    void this.submitForm();
   };
 
   // Based on https://bitsofco.de/accessible-modal-dialog/
@@ -156,10 +176,6 @@ export default class CreateReviewModal {
         break;
       case "Escape":
         this.close();
-        break;
-      case "Enter":
-        e.preventDefault();
-        this.submitForm();
         break;
       default:
         break;
