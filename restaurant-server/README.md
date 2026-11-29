@@ -35,11 +35,11 @@ quick demo. Set `DATABASE_PATH` to switch to a file and get real persistence
 All environment variables are optional. The defaults are chosen so the API runs
 with no configuration at all.
 
-| Variable         | Purpose                                                                                                                                                         | Default                        |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| `PORT`           | Port to listen on                                                                                                                                               | `1337`                         |
-| `DATABASE_PATH`  | Path to a SQLite file. When set, data persists across restarts and is seeded only once (on an empty file). When unset, an ephemeral in-memory database is used. | _(unset → in-memory)_          |
-| `CORS_ORIGIN`    | Comma-separated list of allowed front-end origins. When unset, any origin is allowed (convenient in local dev). Set this before publishing the port.            | _(unset → allow any origin)_   |
+| Variable        | Purpose                                                                                                                                                         | Default                      |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `PORT`          | Port to listen on                                                                                                                                               | `1337`                       |
+| `DATABASE_PATH` | Path to a SQLite file. When set, data persists across restarts and is seeded only once (on an empty file). When unset, an ephemeral in-memory database is used. | _(unset → in-memory)_        |
+| `CORS_ORIGIN`   | Comma-separated list of allowed front-end origins. When unset, any origin is allowed (convenient in local dev). Set this before publishing the port.            | _(unset → allow any origin)_ |
 
 ### Enabling persistence
 
