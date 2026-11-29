@@ -32,7 +32,7 @@ import session from "express-session";
 import morgan from "morgan";
 
 import { openDatabase } from "./db.ts";
-import { createApiRouter } from "./routes.ts";
+import { createApiRouter, handleApiError } from "./routes.ts";
 
 // Load the shared repo-root `.env` (the same file Vite reads) if it exists, so
 // the documented env vars work with a plain `tsx app.ts`. Real environment
@@ -118,12 +118,8 @@ app.use((_req: Request, res: Response) => {
   res.status(404).json({ error: "Not found" });
 });
 
-// Centralized JSON error handler. Express identifies it by its four-parameter
-// arity, so `next` must stay in the signature even though it is unused.
-app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-  console.error("[api] Unhandled error:", err);
-  res.status(500).json({ error: "Internal server error" });
-});
+// Express identifies an error handler by its four-parameter arity.
+app.use(handleApiError);
 
 app.listen(PORT, () => {
   if (DATABASE_PATH) {

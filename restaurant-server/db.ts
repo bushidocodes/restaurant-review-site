@@ -85,7 +85,10 @@ function createSchema(db: DatabaseSync): void {
 
     CREATE TABLE IF NOT EXISTS reviews (
       id            INTEGER PRIMARY KEY,
-      restaurant_id INTEGER NOT NULL,
+      -- ON DELETE CASCADE removes reviews with their restaurant. This file
+      -- is not migrated: CREATE TABLE IF NOT EXISTS leaves an existing
+      -- DATABASE_PATH unchanged, so reset that file to apply the constraint.
+      restaurant_id INTEGER NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
       name          TEXT    NOT NULL,
       rating        INTEGER,
       comments      TEXT,
