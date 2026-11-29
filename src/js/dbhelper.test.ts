@@ -14,7 +14,7 @@ import {
   updateRestaurant,
   urlForRestaurant
 } from "./dbhelper";
-import { deleteItems, writeItem } from "./utils";
+import { deleteItems, getItems, writeItem } from "./utils";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -90,12 +90,12 @@ describe("fetchRestaurants", () => {
     expect(result).toHaveLength(2);
   });
 
-  it("falls back to IDB when response is not ok", async () => {
+  it("does not serve a cached list when the server responds with an error", async () => {
     await writeItem("restaurants", RESTAURANTS[2]!);
     vi.stubGlobal("fetch", makeFetch(null, { ok: false, status: 503 }));
-    const result = await fetchRestaurants();
-    expect(result).toHaveLength(1);
-    expect(result[0]?.id).toBe(3);
+    await expect(fetchRestaurants()).rejects.toThrow(
+      "GET /restaurants failed: 503"
+    );
   });
 
   it("writes successful network results into IDB", async () => {
@@ -140,11 +140,12 @@ describe("fetchRestaurantById", () => {
     expect(result?.id).toBe(3);
   });
 
-  it("falls back to IDB when response is not ok", async () => {
+  it("does not serve a deleted restaurant from cache on 404", async () => {
     await writeItem("restaurants", RESTAURANTS[1]!);
     vi.stubGlobal("fetch", makeFetch(null, { ok: false, status: 404 }));
-    const result = await fetchRestaurantById(2);
-    expect(result?.id).toBe(2);
+    await expect(fetchRestaurantById(2)).rejects.toThrow(
+      "GET /restaurants/2 failed: 404"
+    );
   });
 });
 
@@ -450,6 +451,44 @@ describe("postReview", () => {
       writable: true
     });
   });
+
+  it.each([400, 500])(
+    "does not queue a draft when POST /reviews fails with %s",
+    async (status) => {
+      const syncRegister = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, "serviceWorker", {
+        value: {
+          ready: Promise.resolve({ sync: { register: syncRegister } })
+        },
+        configurable: true,
+        writable: true
+      });
+      Object.defineProperty(window, "SyncManager", {
+        value: class SyncManager {},
+        configurable: true,
+        writable: true
+      });
+      try {
+        vi.stubGlobal("fetch", makeFetch(null, { ok: false, status }));
+        await expect(
+          postReview({ restaurant_id: 1, name: "Rejected", rating: 3 })
+        ).rejects.toThrow(`POST /reviews failed: ${status}`);
+        expect(syncRegister).not.toHaveBeenCalled();
+        expect(await getItems("sync-reviews")).toEqual([]);
+      } finally {
+        Object.defineProperty(navigator, "serviceWorker", {
+          value: undefined,
+          configurable: true,
+          writable: true
+        });
+        Object.defineProperty(window, "SyncManager", {
+          value: undefined,
+          configurable: true,
+          writable: true
+        });
+      }
+    }
+  );
 });
 
 // ---------------------------------------------------------------------------
