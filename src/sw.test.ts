@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteItems, getItems, writeItem } from "./js/utils";
-import { handleReviewsGet } from "./sw";
+import { handleReviewsGet, restaurantsListMatcher } from "./sw";
 
 // sw.ts precaches `self.__WB_MANIFEST` at import. Vite injects that array in
 // the production build; tests have to provide one before the module loads.
@@ -58,6 +58,26 @@ describe("background sync", () => {
   });
 });
 
+describe("GET /restaurants route", () => {
+  it("matches the restaurants collection only on the API origin", () => {
+    expect(
+      restaurantsListMatcher({
+        url: new URL("http://localhost:1337/restaurants")
+      })
+    ).toBe(true);
+    expect(
+      restaurantsListMatcher({
+        url: new URL("https://evil.example/restaurants")
+      })
+    ).toBe(false);
+    expect(
+      restaurantsListMatcher({
+        url: new URL("http://localhost:1337/restaurants/1")
+      })
+    ).toBe(false);
+  });
+});
+
 describe("GET /reviews/ cache", () => {
   it("replaces that restaurant's cached reviews and leaves other restaurants alone", async () => {
     await writeItem("reviews", {
@@ -66,8 +86,8 @@ describe("GET /reviews/ cache", () => {
       name: "Old",
       rating: 2,
       comments: "Removed on the server",
-      createdAt: 1,
-      updatedAt: 1
+      createdAt: "2020-01-01T00:00:00.000Z",
+      updatedAt: "2020-01-01T00:00:00.000Z"
     });
     await writeItem("reviews", {
       id: 2,
@@ -75,16 +95,16 @@ describe("GET /reviews/ cache", () => {
       name: "Keep",
       rating: 5,
       comments: "Another restaurant",
-      createdAt: 1,
-      updatedAt: 1
+      createdAt: "2020-01-01T00:00:00.000Z",
+      updatedAt: "2020-01-01T00:00:00.000Z"
     });
 
     const fresh = [
       {
-        id: "9",
-        restaurant_id: "1",
+        id: 9,
+        restaurant_id: 1,
         name: "New",
-        rating: "5",
+        rating: 5,
         comments: "Still served",
         createdAt: "2024-01-01T00:00:00.000Z",
         updatedAt: "2024-01-02T00:00:00.000Z"
@@ -120,5 +140,40 @@ describe("GET /reviews/ cache", () => {
       name: "New"
     });
     expect(cached.find((review) => review.id === 2)?.name).toBe("Keep");
+  });
+
+  it("writes API reviews straight into IndexedDB with their date strings", async () => {
+    const createdAt = "2024-01-01T00:00:00.000Z";
+    const updatedAt = "2024-01-02T00:00:00.000Z";
+    const fresh = [
+      {
+        id: 9,
+        restaurant_id: 1,
+        name: "New",
+        rating: 5,
+        comments: "Still served",
+        createdAt,
+        updatedAt
+      }
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify(fresh), {
+          status: 200,
+          headers: { "Content-Type": "application/json" }
+        })
+      )
+    );
+
+    const url = new URL("http://localhost:1337/reviews/?restaurant_id=1");
+    await handleReviewsGet({ request: new Request(url), url });
+
+    await vi.waitFor(async () => {
+      const cached = await getItems("reviews");
+      expect(cached).toContainEqual(
+        expect.objectContaining({ id: 9, createdAt, updatedAt })
+      );
+    });
   });
 });

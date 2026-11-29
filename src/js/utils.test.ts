@@ -1,12 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-  deleteItem,
-  deleteItems,
-  getItem,
-  getItems,
-  sanitizeReview,
-  writeItem
-} from "./utils";
+import { deleteItem, deleteItems, getItem, getItems, writeItem } from "./utils";
 
 const STORE = "restaurants";
 
@@ -14,59 +7,6 @@ beforeEach(async () => {
   await deleteItems(STORE);
   await deleteItems("reviews");
   await deleteItems("sync-reviews");
-});
-
-// ---------------------------------------------------------------------------
-// sanitizeReview
-// ---------------------------------------------------------------------------
-
-describe("sanitizeReview", () => {
-  const base = {
-    id: 1,
-    name: "Alice",
-    rating: 5,
-    restaurant_id: 2,
-    comments: "Great!",
-    createdAt: "2024-01-01T00:00:00.000Z",
-    updatedAt: "2024-01-02T00:00:00.000Z"
-  };
-
-  it("coerces string id, rating, and restaurant_id to numbers", () => {
-    const result = sanitizeReview({
-      ...base,
-      id: "42",
-      rating: "4",
-      restaurant_id: "7"
-    });
-    expect(result.id).toBe(42);
-    expect(result.rating).toBe(4);
-    expect(result.restaurant_id).toBe(7);
-  });
-
-  it("coerces non-string name and comments to strings", () => {
-    const result = sanitizeReview({ ...base, name: 100, comments: 9999 });
-    expect(result.name).toBe("100");
-    expect(result.comments).toBe("9999");
-  });
-
-  it("parses ISO date strings to numeric timestamps", () => {
-    const result = sanitizeReview(base);
-    expect(result.createdAt).toBe(Date.parse(base.createdAt));
-    expect(result.updatedAt).toBe(Date.parse(base.updatedAt));
-    expect(typeof result.createdAt).toBe("number");
-  });
-
-  it("passes through already-correct types unchanged", () => {
-    const result = sanitizeReview(base);
-    expect(result.id).toBe(1);
-    expect(result.name).toBe("Alice");
-    expect(result.rating).toBe(5);
-  });
-
-  it("returns NaN for unparseable date strings (boundary)", () => {
-    const result = sanitizeReview({ ...base, createdAt: "not-a-date" });
-    expect(Number.isNaN(result.createdAt)).toBe(true);
-  });
 });
 
 // ---------------------------------------------------------------------------

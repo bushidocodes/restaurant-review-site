@@ -2,10 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   fetchCuisines,
   fetchNeighborhoods,
-  fetchRestaurantByCuisine,
   fetchRestaurantByCuisineAndNeighborhood,
   fetchRestaurantById,
-  fetchRestaurantByNeighborhood,
   fetchRestaurants,
   fetchReviewsForRestaurant,
   postReview,
@@ -109,6 +107,43 @@ describe("fetchRestaurants", () => {
     const cached = await fetchRestaurants();
     expect(cached).toHaveLength(RESTAURANTS.length);
   });
+
+  it("collapses concurrent callers into a single in-flight request", async () => {
+    let respond: (value: unknown) => void = () => {};
+    const gate = new Promise((resolve) => {
+      respond = resolve;
+    });
+    const fetchMock = vi.fn().mockImplementation(() =>
+      gate.then(() => ({
+        ok: true,
+        status: 200,
+        json: vi.fn().mockResolvedValue(RESTAURANTS)
+      }))
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const results = Promise.all([
+      fetchRestaurants(),
+      fetchRestaurants(),
+      fetchRestaurants()
+    ]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    respond(undefined);
+    await expect(results).resolves.toEqual([
+      RESTAURANTS,
+      RESTAURANTS,
+      RESTAURANTS
+    ]);
+
+    const again = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: vi.fn().mockResolvedValue(RESTAURANTS)
+    });
+    vi.stubGlobal("fetch", again);
+    await fetchRestaurants();
+    expect(again).toHaveBeenCalledTimes(1);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -195,28 +230,6 @@ describe("fetchRestaurantByCuisineAndNeighborhood", () => {
     expect(
       await fetchRestaurantByCuisineAndNeighborhood("Sushi", "Brooklyn")
     ).toEqual([]);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// fetchRestaurantByCuisine / fetchRestaurantByNeighborhood
-// ---------------------------------------------------------------------------
-
-describe("fetchRestaurantByCuisine", () => {
-  it("returns only restaurants with the matching cuisine", async () => {
-    vi.stubGlobal("fetch", makeFetch(RESTAURANTS));
-    const result = await fetchRestaurantByCuisine("Korean");
-    expect(result).toHaveLength(1);
-    expect(result[0]?.id).toBe(3);
-  });
-});
-
-describe("fetchRestaurantByNeighborhood", () => {
-  it("returns only restaurants in the matching neighborhood", async () => {
-    vi.stubGlobal("fetch", makeFetch(RESTAURANTS));
-    const result = await fetchRestaurantByNeighborhood("Manhattan");
-    expect(result).toHaveLength(2);
-    expect(result.every((r) => r.neighborhood === "Manhattan")).toBe(true);
   });
 });
 

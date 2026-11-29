@@ -3,7 +3,20 @@ import { getItem, getItems, writeItem } from "./utils";
 
 const SERVER = import.meta.env.API_SERVER || "http://localhost:1337";
 
-export async function fetchRestaurants(): Promise<Restaurant[]> {
+// The home page asks for the list, neighborhoods, and cuisines at once.
+// Those three callers share one request.
+let restaurantsInFlight: Promise<Restaurant[]> | null = null;
+
+export function fetchRestaurants(): Promise<Restaurant[]> {
+  if (!restaurantsInFlight) {
+    restaurantsInFlight = loadRestaurants().finally(() => {
+      restaurantsInFlight = null;
+    });
+  }
+  return restaurantsInFlight;
+}
+
+async function loadRestaurants(): Promise<Restaurant[]> {
   let res: Response;
   try {
     res = await fetch(`${SERVER}/restaurants`);
@@ -51,20 +64,6 @@ export async function updateRestaurant(
   });
   if (!res.ok) throw new Error(`Update failed: ${res.status}`);
   return res.json() as Promise<Restaurant>;
-}
-
-export async function fetchRestaurantByCuisine(
-  cuisine: string
-): Promise<Restaurant[]> {
-  const restaurants = await fetchRestaurants();
-  return restaurants.filter((r) => r.cuisine_type === cuisine);
-}
-
-export async function fetchRestaurantByNeighborhood(
-  neighborhood: string
-): Promise<Restaurant[]> {
-  const restaurants = await fetchRestaurants();
-  return restaurants.filter((r) => r.neighborhood === neighborhood);
 }
 
 export async function fetchRestaurantByCuisineAndNeighborhood(

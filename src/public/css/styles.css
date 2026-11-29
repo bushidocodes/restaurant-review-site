@@ -5,7 +5,6 @@
   --tomato-red: rgb(208, 67, 25);
   --light-theme-headers: var(--burnt-umber);
   --light-salmon: rgb(239, 183, 161);
-  --dark-theme-headers: var(--lights-salmon);
   --offblack: #252831;
   --infantry-blue: #b1d2e8;
   --dublin-green: #91d30c;
@@ -30,7 +29,7 @@ p {
 body {
   background-color: #fdfdfd;
   display: grid;
-  grid-template: "header" 80px "main" auto "footer" 40px / 100%;
+  grid-template: "header" minmax(80px, max-content) "main" auto "footer" 40px / 100%;
   align-items: stretch;
 }
 ul,
@@ -182,7 +181,7 @@ header {
   grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
   gap: 5px;
   /* width: 100% */
-  height: 50px;
+  min-height: 50px;
   background-color: #0e5b8e;
   align-items: center;
 }
@@ -398,7 +397,7 @@ div#create-review form textarea {
   transition-duration: 0.4s;
 }
 
-#add-review-btn:hover {
+#close-create-review-modal-btn:hover {
   background-color: var(--tomato-red);
   color: white;
 }
@@ -411,7 +410,7 @@ button[type="reset"] {
   transition-duration: 0.4s;
 }
 
-btn[type="reset"]:hover {
+button[type="reset"]:hover {
   background-color: var(--burnt-umber);
   color: white;
 }

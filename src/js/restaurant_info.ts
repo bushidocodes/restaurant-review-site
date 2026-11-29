@@ -1,4 +1,9 @@
 import { html, render, type TemplateResult } from "lit-html";
+import {
+  bindMapToggle,
+  registerPendingReviewSync,
+  registerProductionServiceWorker
+} from "./appShell";
 import CreateReviewModal from "./CreateReviewModal";
 import {
   fetchRestaurantById,
@@ -10,16 +15,7 @@ import { initMap, mapMarkerForRestaurant } from "./mapsLoader";
 import type { DisplayReview, OperatingHours, Restaurant } from "./types";
 import { writeItem } from "./utils";
 
-if ("serviceWorker" in navigator && import.meta.env.PROD) {
-  // SW ships only in the production build; `type: "module"` matches the `es`
-  // worker vite-plugin-pwa emits. (No SW in dev — avoids stale precache serving.)
-  navigator.serviceWorker
-    .register("/sw.js", { type: "module" })
-    .then(() => console.log("[App] Service Worker Registered"))
-    .catch((err) =>
-      console.warn("[App] Service Worker registration failed:", err)
-    );
-}
+registerProductionServiceWorker();
 
 window.state = {
   markers: [],
@@ -79,27 +75,10 @@ async function onReady(): Promise<void> {
         void fetchReviewsFromURL();
       }
     });
-
-    navigator.serviceWorker.ready
-      .then((sw) => sw.sync.register("sync-new-reviews"))
-      .catch(() => {});
   }
 
-  const toggleMapBtn = document.querySelector("#maptoggle") as HTMLElement;
-  const mapContainer = document.querySelector("#map-container") as HTMLElement;
-
-  toggleMapBtn.addEventListener("click", () => {
-    if (window.state.mapClosed) {
-      mapContainer.style.height = "50vh";
-      window.state.mapClosed = false;
-      toggleMapBtn.setAttribute("aria-pressed", "true");
-      if (!window.state.map) loadMap();
-    } else {
-      mapContainer.style.height = "0vh";
-      window.state.mapClosed = true;
-      toggleMapBtn.setAttribute("aria-pressed", "false");
-    }
-  });
+  registerPendingReviewSync();
+  bindMapToggle(loadMap);
 }
 
 function loadMap(): void {
