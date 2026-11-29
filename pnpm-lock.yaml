@@ -16,6 +16,12 @@ importers:
 
   .:
     dependencies:
+      compression:
+        specifier: ^1.8.2
+        version: 1.8.2
+      express:
+        specifier: ^5.3.0
+        version: 5.3.0
       idb:
         specifier: ^8.0.4
         version: 8.0.4
@@ -25,6 +31,12 @@ importers:
       lit-html:
         specifier: ^3.0.0
         version: 3.3.3
+      morgan:
+        specifier: ^1.12.1
+        version: 1.12.1
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
     devDependencies:
       '@biomejs/biome':
         specifier: ^2.6.8
@@ -47,30 +59,18 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^5.1.0
         version: 5.1.0(vitest@5.1.0)
-      compression:
-        specifier: ^1.8.2
-        version: 1.8.2
-      express:
-        specifier: ^5.3.0
-        version: 5.3.0
       fake-indexeddb:
         specifier: ^6.2.8
         version: 6.2.8
       jsdom:
         specifier: ^31.0.1
         version: 31.0.1
-      morgan:
-        specifier: ^1.12.1
-        version: 1.12.1
       npm-run-all2:
         specifier: ^9.0.4
         version: 9.0.4
       sharp:
         specifier: ^0.35.5
         version: 0.35.5(@types/node@26.6.6)
-      tsx:
-        specifier: ^4.23.15
-        version: 4.23.15
       typescript:
         specifier: ^7.0.2
         version: 7.0.2

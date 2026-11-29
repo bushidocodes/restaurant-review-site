@@ -32,8 +32,8 @@ export interface Review {
   name: string;
   rating: number;
   comments: string;
-  createdAt: string | number;
-  updatedAt: string | number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 /**
@@ -60,7 +60,7 @@ export interface DisplayReview {
   name: string;
   rating?: number;
   comments?: string;
-  createdAt?: string | number;
-  updatedAt?: string | number;
+  createdAt?: string;
+  updatedAt?: string;
   isDraft: boolean;
 }

@@ -10,14 +10,7 @@ import { registerRoute } from "workbox-routing";
 import { StaleWhileRevalidate } from "workbox-strategies";
 import { postReviewDirectly } from "./js/dbhelper";
 import type { Restaurant, Review, ReviewDraft } from "./js/types";
-import {
-  deleteItem,
-  deleteItems,
-  getItems,
-  type RawReview,
-  sanitizeReview,
-  writeItem
-} from "./js/utils";
+import { deleteItem, deleteItems, getItems, writeItem } from "./js/utils";
 
 // vite-plugin-pwa injects the precache manifest by string-replacing the literal
 // `self.__WB_MANIFEST`, so that token must appear verbatim below. The SW config
@@ -87,28 +80,28 @@ registerRoute(
 );
 
 // Intercept restaurants list — update IDB as a side effect
-registerRoute(
-  ({ url }) => url.pathname === "/restaurants",
-  async ({ request }) => {
-    try {
-      const res = await fetch(request);
-      if (res.ok) {
-        const cloneRes = res.clone();
-        void (async () => {
-          await deleteItems("restaurants");
-          const resAsJSON = (await cloneRes.json()) as Restaurant[];
-          for (const item of resAsJSON) {
-            void writeItem("restaurants", item);
-          }
-        })();
-      }
-      return res;
-    } catch (err) {
-      console.log(err);
-      return Promise.reject(toError(err));
+export const restaurantsListMatcher = ({ url }: { url: URL }): boolean =>
+  url.origin === SERVER_ORIGIN && url.pathname === "/restaurants";
+
+registerRoute(restaurantsListMatcher, async ({ request }) => {
+  try {
+    const res = await fetch(request);
+    if (res.ok) {
+      const cloneRes = res.clone();
+      void (async () => {
+        await deleteItems("restaurants");
+        const resAsJSON = (await cloneRes.json()) as Restaurant[];
+        for (const item of resAsJSON) {
+          void writeItem("restaurants", item);
+        }
+      })();
     }
+    return res;
+  } catch (err) {
+    console.log(err);
+    return Promise.reject(toError(err));
   }
-);
+});
 
 // Intercept individual restaurant fetches — update IDB as a side effect
 const restaurantByIDMatcher = ({ url }: { url: URL }): boolean =>
@@ -173,11 +166,8 @@ export async function handleReviewsGet({
       const restaurantId = Number(url.searchParams.get("restaurant_id"));
       void (async () => {
         try {
-          const dirtyReviews = (await res.clone().json()) as RawReview[];
-          await replaceReviewsForRestaurant(
-            restaurantId,
-            dirtyReviews.map(sanitizeReview)
-          );
+          const reviews = (await res.clone().json()) as Review[];
+          await replaceReviewsForRestaurant(restaurantId, reviews);
         } catch (err) {
           console.log(err);
         }

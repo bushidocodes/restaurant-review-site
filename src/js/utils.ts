@@ -71,27 +71,3 @@ export async function deleteItem(
   const db = await dbPromise;
   await db.delete(storeName, id);
 }
-
-/** A raw review as it may arrive from the API, with loosely-typed fields. */
-export interface RawReview {
-  id: number | string;
-  name: unknown;
-  rating: number | string;
-  restaurant_id: number | string;
-  comments: unknown;
-  createdAt: string;
-  updatedAt: string;
-}
-
-// For some reason, the Sails backend returns inconsistent data
-export function sanitizeReview(review: RawReview): Review {
-  return {
-    id: Number(review.id),
-    name: String(review.name),
-    rating: Number(review.rating),
-    restaurant_id: Number(review.restaurant_id),
-    comments: String(review.comments),
-    createdAt: Date.parse(review.createdAt),
-    updatedAt: Date.parse(review.updatedAt)
-  };
-}

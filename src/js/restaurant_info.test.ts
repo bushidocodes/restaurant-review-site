@@ -73,4 +73,34 @@ describe("restaurant review submission", () => {
       expect(cached).toEqual([expect.objectContaining(savedReview)]);
     });
   });
+
+  it("does not wait on serviceWorker.ready when no worker is registered", async () => {
+    vi.resetModules();
+    const ready = Promise.resolve({
+      sync: { register: vi.fn() }
+    });
+    const then = vi.spyOn(ready, "then");
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: {
+        ready,
+        register: vi.fn(),
+        addEventListener: vi.fn()
+      }
+    });
+    Object.defineProperty(window, "SyncManager", {
+      configurable: true,
+      value: class SyncManager {}
+    });
+
+    await import("./restaurant_info");
+    document.dispatchEvent(new Event("DOMContentLoaded"));
+
+    await vi.waitFor(() => {
+      expect(document.getElementById("restaurant-name")?.textContent).toBe(
+        "Mission Chinese"
+      );
+    });
+    expect(then).not.toHaveBeenCalled();
+  });
 });

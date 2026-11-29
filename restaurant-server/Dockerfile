@@ -1,4 +1,4 @@
-FROM node:24
+FROM node:24.16.0
 
 RUN corepack enable
 
