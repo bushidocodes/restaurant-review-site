@@ -39,6 +39,8 @@ by the front end (Vite) and the API.
 | `API_SERVER` | Front-end base URL for the API | `http://localhost:1337` |
 | `DATABASE_PATH` | Path to a SQLite file. **Set this to persist data across restarts**; unset means an in-memory DB that re-seeds each start. | _(unset → in-memory)_ |
 | `CORS_ORIGIN` | Allowed front-end origin(s) for the API, comma-separated. Leave unset locally so both UI ports work. | _(unset → allow any origin)_ |
+| `RATE_LIMIT_WINDOW_MS` | Window for the static UI rate limiter in `serve.ts`. `/healthcheck` is not limited. | `900000` (15 minutes) |
+| `RATE_LIMIT_MAX` | Max static UI requests per IP per window. Generous enough for a page plus assets. | `1000` |
 
 See [`restaurant-server/README.md`](./restaurant-server/README.md) for the full API reference.
 
