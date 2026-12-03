@@ -129,6 +129,32 @@ describe("local servers", () => {
     expect(ok).toBe(220);
   }, 20_000);
 
+  it("returns 429 when requests to restaurant.html exceed the rate limit", async () => {
+    const port = await freePort();
+    const started = startProcess("serve.ts", {
+      ...process.env,
+      PORT: String(port),
+      RATE_LIMIT_WINDOW_MS: "60000",
+      RATE_LIMIT_MAX: "3"
+    });
+    child = started.child;
+    const healthUrl = `http://127.0.0.1:${port}/healthcheck`;
+    await waitForOk(healthUrl, child, started.output);
+
+    const url = `http://127.0.0.1:${port}/restaurant.html`;
+    const statuses: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      const response = await fetch(url);
+      statuses.push(response.status);
+    }
+
+    expect(statuses.slice(0, 3).every((status) => status !== 429)).toBe(true);
+    expect(statuses[3]).toBe(429);
+
+    const health = await fetch(healthUrl);
+    expect(health.status).toBe(200);
+  }, 20_000);
+
   it("does not sign a session cookie with a built-in secret", async () => {
     const port = await freePort();
     const env: NodeJS.ProcessEnv = { ...process.env, PORT: String(port) };
