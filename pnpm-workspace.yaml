@@ -27,3 +27,5 @@ overrides:
   serialize-javascript: ^7.1.3
   glob: ^14.0.7
   cross-spawn: ^7.1.0
+  # vite's optional terser peer was 5.48.0; GHSA-6jpm-p5cq-9q44 is fixed in 5.51.3.
+  terser: '>=5.51.3'
